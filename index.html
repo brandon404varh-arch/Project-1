@@ -31,16 +31,25 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;margin-right:10px;accen
 .done span{text-decoration:line-through;color:var(--mute)}
 .main{background:var(--accent);color:var(--on);border-radius:12px;padding:0 16px;font-weight:600}
 form{display:grid;gap:8px;margin-bottom:14px}
-.scale{text-align:center;padding:14px 0}
-.big{font-size:52px;line-height:1.1}
-.beam{width:180px;height:4px;border-radius:4px;background:var(--ink);margin:18px auto 0;display:flex;justify-content:space-between;align-items:center;transition:transform .4s}
+.beam{height:4px;border-radius:4px;background:var(--ink);display:flex;justify-content:space-between;align-items:center;transition:transform .4s}
 .beam i{width:16px;height:16px;border-radius:50%;background:var(--plus)}
 .beam i:first-child{background:var(--minus)}
-.pivot{margin:auto;width:0;border:12px solid transparent;border-bottom-color:var(--mute);border-top:0}
 .p{color:var(--plus)}.m{color:var(--minus)}
 progress{width:100%;height:6px;accent-color:var(--accent)}
 .lock{opacity:.6}
-.toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 12px);max-width:528px;margin:auto;background:var(--accent);color:var(--on);border-radius:14px;padding:14px;text-align:center;font-weight:600}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 140px);max-width:528px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:8px}
+.toast span{flex:1}
+.fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(env(safe-area-inset-bottom) + 70px);width:60px;height:60px;border-radius:30px;font-size:32px}
+dialog{margin:auto auto 0;width:100%;max-width:560px;border:0;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink);padding:12px 16px calc(env(safe-area-inset-bottom) + 12px)}
+dialog::backdrop{background:#0006}
+dialog form{margin:0}
+.tap{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;padding:8px 0}
+.tap span{flex:1}
+.tap b{font-size:20px}
+.scale{display:flex;align-items:center;gap:16px;text-align:left;padding:8px 4px}
+.big{font-size:34px;line-height:1.1}
+.scale small{flex:1}
+.beam{width:80px;margin:0}
 .seg button{min-width:0;padding:0 2px;font-size:14px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:10px}
 .cal span{position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:8px;font-size:13px;isolation:isolate}
@@ -61,7 +70,7 @@ const app = document.getElementById('app');
 function load(key, def) { try { return JSON.parse(localStorage.getItem(key)) || def; } catch (e) { return def; } }
 let tasks = load('organizer.tasks', []);
 let db = load('organizer.habits', { habits: [], log: [] });
-let section = 'tasks', mode = 'day', tab = 'today', period = 'week', offset = 0;
+let section = 'tasks', mode = 'day', tab = 'list', period = 'week', offset = 0;
 
 function save() {
   try {
@@ -101,7 +110,21 @@ function nav(kind) {
     : kind === 'week' ? fmt(days[0]) + ' – ' + fmt(days[6])
     : offset === 0 ? 'Сегодня, ' + fmt(days[0]) : fmt(days[0], { weekday: 'short', day: 'numeric', month: 'short' });
   return el('div', { className: 'row nav' }, btn('‹', () => { offset--; render(); }),
-    el('h1', { textContent: title }), btn('›', () => { offset++; render(); }));
+    el('h1', { textContent: title, onclick: today }), btn('›', () => { offset++; render(); }));
+}
+const today = () => { offset = 0; render(); };
+function fab(form) {
+  const sheet = el('dialog', {}, form);
+  form.append(btn('Закрыть', () => sheet.close()));
+  app.append(btn('+', () => sheet.showModal(), 'main fab'), sheet);
+  sheet.ariaLabel = 'Добавить';
+}
+function toast(text, undo) {
+  document.querySelector('.toast')?.remove();
+  const box = el('div', { className: 'toast', role: 'status' }, el('span', { textContent: text }));
+  if (undo) box.append(btn('Отменить', () => { box.remove(); undo(); }, 'main'));
+  document.body.append(box);
+  setTimeout(() => box.remove(), 4000);
 }
 const empty = text => el('p', { className: 'muted', textContent: text });
 const go = set => v => { set(v); offset = 0; render(); };
@@ -123,7 +146,7 @@ function tasksView() {
   };
   const items = tasks.filter(t => t.mode === mode && t.key === key)
     .sort((a, b) => a.done - b.done || (a.from || '99').localeCompare(b.from || '99'));
-  app.append(seg([['day', 'День'], ['week', 'Неделя']], mode, go(v => mode = v)), nav(mode), form,
+  app.append(seg([['day', 'День'], ['week', 'Неделя']], mode, go(v => mode = v)), nav(mode),
     ...items.map(t => {
       const box = el('input', { type: 'checkbox', checked: t.done, onchange: () => { t.done = box.checked; save(); } });
       const time = [t.from && 'с ' + t.from, t.to && 'до ' + t.to].filter(Boolean).join(' ');
@@ -131,7 +154,8 @@ function tasksView() {
         el('label', {}, box, el('span', { textContent: t.text }), el('small', { textContent: time })),
         btn('×', () => { if (confirm('Удалить задачу?')) { tasks = tasks.filter(x => x !== t); save(); } }));
     }));
-  if (!items.length) app.append(empty('Задач пока нет'));
+  if (!items.length) app.append(empty('Задач пока нет. Нажмите «+», чтобы добавить.'));
+  fab(form);
 }
 
 function stats() {
@@ -186,7 +210,7 @@ function scale(total, caption) {
   const beam = el('div', { className: 'beam' }, el('i'), el('i'));
   beam.style.transform = 'rotate(' + Math.max(-14, Math.min(14, total)) + 'deg)';
   return el('div', { className: 'scale' }, el('div', { className: 'big ' + cls(total), textContent: signed(total) }),
-    el('small', { textContent: caption }), beam, el('div', { className: 'pivot' }));
+    el('small', { textContent: caption }), beam);
 }
 
 function todayView() {
@@ -197,24 +221,25 @@ function todayView() {
   app.append(nav('day'), scale(total, 'баланс за день'),
     el('progress', { max: goal, value: Math.max(0, Math.min(total, goal)) }),
     el('p', { className: 'muted', textContent: (total >= goal ? 'Цель достигнута' : 'До цели: ' + (goal - total)) + '. Серия: ' + streak }));
-  if (!db.habits.length) return app.append(empty('Добавьте первую привычку во вкладке «Привычки»'));
+  if (!db.habits.length) app.append(empty('Нажмите «+», чтобы добавить первую привычку'));
   db.habits.forEach(h => {
     const mine = log.filter(e => e.habitId === h.id);
-    const row = el('div', { className: 'card row' }, el('span', {}, h.name,
-      el('small', { className: cls(h.delta), textContent: signed(h.delta) + (mine.length ? ', отмечено: ' + mine.length : '') })));
-    if (mine.length) row.append(btn('↶', () => { db.log.splice(db.log.lastIndexOf(mine.at(-1)), 1); save(); }));
-    row.append(btn(signed(h.delta), () => {
+    const mark = () => {
       const before = unlocked();
-      db.log.push({ date, habitId: h.id, name: h.name, delta: h.delta }); save();
+      const entry = { date, habitId: h.id, name: h.name, delta: h.delta };
+      db.log.push(entry); save();
       const fresh = unlocked().filter(n => !before.includes(n));
-      if (fresh.length) {
-        const toast = el('div', { className: 'toast', role: 'status', textContent: 'Новая ачивка: ' + fresh.join(', ') });
-        document.body.append(toast);
-        setTimeout(() => toast.remove(), 3000);
-      }
-    }, 'main'));
+      toast(fresh.length ? 'Новая ачивка: ' + fresh.join(', ') : h.name + ': ' + signed(h.delta),
+        () => { const i = db.log.indexOf(entry); if (i >= 0) db.log.splice(i, 1); save(); });
+    };
+    const tap = btn('', mark, 'tap');
+    tap.append(el('span', {}, h.name, el('small', { textContent: mine.length ? 'отмечено: ' + mine.length : '' })),
+      el('b', { className: cls(h.delta), textContent: signed(h.delta) }));
+    const row = el('div', { className: 'card row' }, tap);
+    if (mine.length) row.append(btn('↶', () => { db.log.splice(db.log.lastIndexOf(mine.at(-1)), 1); save(); }));
     app.append(row);
   });
+  fab(habitForm());
 }
 
 function chart(days) {
@@ -272,7 +297,7 @@ function shopView() {
     app.append(el('div', { className: 'card row' }, el('span', { textContent: r.name }), buy,
       btn('×', () => { if (confirm('Удалить награду?')) { db.rewards = db.rewards.filter(x => x !== r); save(); } })));
   });
-  app.append(form);
+  fab(form);
   const last = (db.buys || []).at(-1);
   if (last) app.append(el('div', { className: 'card row' }, el('span', { textContent: 'Последняя покупка: ' + last.name }),
     btn('Отменить', () => { db.buys.pop(); save(); })));
@@ -311,7 +336,7 @@ function balanceView() {
     app.append(el('div', { className: 'card row' }, el('span', { textContent: name }), el('b', { className: cls(v), textContent: signed(v) }))));
 }
 
-function listView() {
+function habitForm() {
   const name = el('input', { placeholder: 'Название привычки', required: true });
   const sign = el('select', {}, new Option('Положительная', 1), new Option('Отрицательная', -1));
   const points = el('input', { type: 'number', min: 1, step: 1, required: true, placeholder: 'Баллы', inputMode: 'numeric' });
@@ -323,9 +348,14 @@ function listView() {
     db.habits.push({ id: Date.now(), name: name.value.trim(), delta: sign.value * points.value });
     save();
   };
-  app.append(form, ...db.habits.map(h => el('div', { className: 'card row' },
+  return form;
+}
+
+function listView() {
+  app.append(...db.habits.map(h => el('div', { className: 'card row' },
     el('span', {}, h.name, el('small', { className: cls(h.delta), textContent: (h.delta > 0 ? 'Положительная ' : 'Отрицательная ') + signed(h.delta) })),
     btn('×', () => { if (confirm('Удалить привычку? Прошлые баллы останутся.')) { db.habits = db.habits.filter(x => x !== h); save(); } }))));
+  fab(habitForm());
 }
 
 function backup() {
@@ -338,16 +368,18 @@ function backup() {
 function render() {
   app.replaceChildren();
   if (section === 'tasks') tasksView();
+  else if (section === 'habits') todayView();
+  else if (section === 'balance') balanceView();
   else {
-    app.append(seg([['today', 'Отметки'], ['balance', 'Баланс'], ['list', 'Привычки'], ['awards', 'Ачивки'], ['shop', 'Магазин']], tab, go(v => tab = v)));
-    ({ today: todayView, balance: balanceView, list: listView, awards: awardsView, shop: shopView })[tab]();
+    app.append(seg([['list', 'Привычки'], ['shop', 'Награды'], ['awards', 'Ачивки']], tab, go(v => tab = v)));
+    ({ list: listView, shop: shopView, awards: awardsView })[tab]();
     if (tab === 'list') backup();
   }
-  const today = sum(onDay(new Date()));
-  document.getElementById('bar').replaceChildren(...seg([['tasks', 'Задачи'], ['habits', 'Привычки ' + signed(today)]], section,
-    go(v => section = v)).children);
+  const total = sum(onDay(new Date()));
+  document.getElementById('bar').replaceChildren(...seg([['tasks', 'Задачи'], ['habits', 'Привычки ' + signed(total)], ['balance', 'Баланс'], ['more', 'Ещё']],
+    section, go(v => section = v)).children);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog[open]')) render(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 render();
 </script>
