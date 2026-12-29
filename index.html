@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Органайзер">
+<title>Органайзер</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:#eef2f0;--card:#fff;--ink:#17251f;--mute:#5e6f67;--line:#cfd9d4;--accent:#1f6b52}
+@media(prefers-color-scheme:dark){:root{--bg:#101a16;--card:#19261f;--ink:#e6efe9;--mute:#94a89e;--line:#2c3d34;--accent:#6fcaa6}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif;
+padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 100px)}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;min-width:44px;min-height:44px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;padding:3px}
+.tabs button{border-radius:9px}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--bg);font-weight:600}
+nav{display:flex;align-items:center;margin:20px 0 12px}
+h1{flex:1;margin:0;text-align:center;font:600 24px/1.2 ui-serif,Georgia,serif}
+nav button{font-size:28px;color:var(--accent)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+li label{flex:1;display:flex;gap:12px;align-items:center;padding:12px 0;min-width:0;overflow-wrap:anywhere}
+li input{width:24px;height:24px;flex:none;accent-color:var(--accent)}
+li.done span{text-decoration:line-through;color:var(--mute)}
+li button{color:var(--mute);font-size:22px}
+#empty{color:var(--mute);text-align:center;margin-top:40px}
+form{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;max-width:560px;margin:auto;background:var(--bg);
+padding:10px 16px calc(env(safe-area-inset-bottom) + 10px)}
+#text{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+form button{background:var(--accent);color:var(--bg);border-radius:12px;font-size:24px}
+</style>
+</head>
+<body>
+<div class="tabs" role="tablist">
+  <button role="tab" data-mode="day">День</button>
+  <button role="tab" data-mode="week">Неделя</button>
+</div>
+<nav>
+  <button id="prev" aria-label="Назад">‹</button>
+  <h1 id="title"></h1>
+  <button id="next" aria-label="Вперёд">›</button>
+</nav>
+<ul id="list"></ul>
+<p id="empty">Задач пока нет. Добавьте первую внизу.</p>
+<form id="form">
+  <input id="text" placeholder="Новая задача" aria-label="Новая задача" autocomplete="off" enterkeyhint="done">
+  <button aria-label="Добавить">+</button>
+</form>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'organizer.tasks';
+let mode = 'day', offset = 0, tasks = [];
+try { tasks = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(tasks)); }
+  catch (e) { alert('Не удалось сохранить задачу'); }
+}
+function current() {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  if (mode === 'week') d.setDate(d.getDate() - (d.getDay() + 6) % 7 + offset * 7);
+  else d.setDate(d.getDate() + offset);
+  return d;
+}
+const keyOf = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
+const fmt = d => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+
+function render() {
+  const d = current(), key = keyOf(d);
+  const end = new Date(d); end.setDate(d.getDate() + 6);
+  $('title').textContent = mode === 'week' ? fmt(d) + ' – ' + fmt(end)
+    : offset === 0 ? 'Сегодня, ' + fmt(d)
+    : d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
+  document.querySelectorAll('[data-mode]').forEach(b =>
+    b.setAttribute('aria-selected', b.dataset.mode === mode));
+  const items = tasks.filter(t => t.mode === mode && t.key === key)
+    .sort((a, b) => a.done - b.done);
+  $('list').replaceChildren(...items.map(t => {
+    const li = document.createElement('li');
+    li.className = t.done ? 'done' : '';
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox'; box.checked = t.done;
+    box.onchange = () => { t.done = box.checked; save(); render(); };
+    const span = document.createElement('span');
+    span.textContent = t.text;
+    label.append(box, span);
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.setAttribute('aria-label', 'Удалить');
+    del.onclick = () => {
+      if (!confirm('Удалить «' + t.text + '»?')) return;
+      tasks = tasks.filter(x => x !== t); save(); render();
+    };
+    li.append(label, del);
+    return li;
+  }));
+  $('empty').hidden = items.length > 0;
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('text').value.trim();
+  if (!text) return;
+  tasks.push({ text, mode, key: keyOf(current()), done: false });
+  $('text').value = '';
+  save(); render();
+};
+document.querySelectorAll('[data-mode]').forEach(b =>
+  b.onclick = () => { mode = b.dataset.mode; offset = 0; render(); });
+$('prev').onclick = () => { offset--; render(); };
+$('next').onclick = () => { offset++; render(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+render();
+</script>
+</body>
+</html>
