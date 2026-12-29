@@ -9,132 +9,203 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
-:root{color-scheme:dark;--bg:#000;--card:#161616;--ink:#f5f5f5;--mute:#999;--line:#2e2e2e;--accent:#ff8a00}
+:root{color-scheme:light dark;--bg:#faf9f5;--card:#fff;--ink:#1f1e1d;--mute:#73726c;--line:#e8e6dc;--accent:#c6613f;--on:#fff;--plus:#5a7d4a;--minus:#b8433a}
+@media(prefers-color-scheme:dark){:root{--bg:#262624;--card:#30302e;--ink:#f0eee6;--mute:#a6a49c;--line:#43423e;--accent:#d97757;--on:#1f1e1d;--plus:#93b87f;--minus:#e2786c}}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:560px;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif;
-padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 150px)}
-button,input{font:inherit;color:inherit}
-button{background:none;border:0;cursor:pointer;min-width:44px;min-height:44px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;padding:3px}
-.tabs button{border-radius:9px}
-.tabs button[aria-selected=true]{background:var(--accent);color:var(--bg);font-weight:600}
-nav{display:flex;align-items:center;margin:20px 0 12px}
-h1{flex:1;margin:0;text-align:center;font:600 24px/1.2 ui-serif,Georgia,serif}
-nav button{font-size:28px;color:var(--accent)}
-ul{list-style:none;margin:0;padding:0}
-li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
-li label{flex:1;display:flex;gap:12px;align-items:center;padding:12px 0;min-width:0;overflow-wrap:anywhere}
-li input{width:24px;height:24px;flex:none;accent-color:var(--accent)}
-li.done span{text-decoration:line-through;color:var(--mute)}
-li button{color:var(--mute);font-size:22px}
- .time{display:block;color:var(--accent);font-size:14px}
-#times{display:flex;gap:8px;width:100%}
-#times[hidden]{display:none}
-#times label{flex:1;display:flex;align-items:center;gap:6px;min-width:0;color:var(--mute)}
-#times input{flex:1;min-width:0;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 8px;color:var(--ink)}
-#empty{color:var(--mute);text-align:center;margin-top:40px}
-form{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;max-width:560px;margin:auto;background:var(--bg);
-padding:10px 16px calc(env(safe-area-inset-bottom) + 10px)}
-#text{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
-form button{background:var(--accent);color:var(--bg);border-radius:12px;font-size:24px}
+padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 90px)}
+button,input,select{font:inherit;color:inherit;min-height:44px}
+button{background:none;border:0;cursor:pointer;min-width:44px}
+h1,.big{font-family:ui-serif,Georgia,serif;font-weight:500}
+h1{font-size:22px;margin:0;flex:1;text-align:center}
+.seg{display:flex;background:var(--line);border-radius:14px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border-radius:11px;min-height:38px}
+[aria-selected=true]{background:var(--card);font-weight:600}
+.row{display:flex;align-items:center;gap:8px}
+.nav button{font-size:28px;color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 14px;margin:8px 0;overflow-wrap:anywhere}
+.card>span,.card>label{flex:1;min-width:0}
+small{display:block;color:var(--mute)}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-width:0;width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:0;margin-right:10px;accent-color:var(--accent);vertical-align:middle}
+.done span{text-decoration:line-through;color:var(--mute)}
+.main{background:var(--accent);color:var(--on);border-radius:12px;padding:0 16px;font-weight:600}
+form{display:grid;gap:8px;margin-bottom:14px}
+.scale{text-align:center;padding:14px 0}
+.big{font-size:52px;line-height:1.1}
+.beam{width:180px;height:4px;border-radius:4px;background:var(--ink);margin:18px auto 0;display:flex;justify-content:space-between;align-items:center;transition:transform .4s}
+.beam i{width:16px;height:16px;border-radius:50%;background:var(--plus)}
+.beam i:first-child{background:var(--minus)}
+.pivot{margin:auto;width:0;border:12px solid transparent;border-bottom-color:var(--mute);border-top:0}
+.p{color:var(--plus)}.m{color:var(--minus)}
+.muted{color:var(--mute);text-align:center}
+svg{width:100%;height:auto;fill:var(--mute);font-size:10px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 16px env(safe-area-inset-bottom)}
+.bar button{flex:1;color:var(--mute);border-radius:12px}
+.bar button[aria-selected=true]{color:var(--accent);background:var(--bg)}
 </style>
 </head>
 <body>
-<div class="tabs" role="tablist">
-  <button role="tab" data-mode="day">День</button>
-  <button role="tab" data-mode="week">Неделя</button>
-</div>
-<nav>
-  <button id="prev" aria-label="Назад">‹</button>
-  <h1 id="title"></h1>
-  <button id="next" aria-label="Вперёд">›</button>
-</nav>
-<ul id="list"></ul>
-<p id="empty">Задач пока нет. Добавьте первую внизу.</p>
-<form id="form">
-  <div id="times">
-    <label>с <input type="time" id="from"></label>
-    <label>до <input type="time" id="to"></label>
-  </div>
-  <input id="text" placeholder="Новая задача" aria-label="Новая задача" autocomplete="off" enterkeyhint="done">
-  <button aria-label="Добавить">+</button>
-</form>
+<main id="app"></main>
+<div class="bar" id="bar"></div>
 <script>
-const $ = id => document.getElementById(id);
-const KEY = 'organizer.tasks';
-let mode = 'day', offset = 0, tasks = [];
-try { tasks = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+const app = document.getElementById('app');
+function load(key, def) { try { return JSON.parse(localStorage.getItem(key)) || def; } catch (e) { return def; } }
+let tasks = load('organizer.tasks', []);
+let db = load('organizer.habits', { habits: [], log: [] });
+let section = 'tasks', mode = 'day', tab = 'today', period = 'week', offset = 0;
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(tasks)); }
-  catch (e) { alert('Не удалось сохранить задачу'); }
+  try {
+    localStorage.setItem('organizer.tasks', JSON.stringify(tasks));
+    localStorage.setItem('organizer.habits', JSON.stringify(db));
+  } catch (e) { alert('Не удалось сохранить'); }
+  render();
 }
-function current() {
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  if (mode === 'week') d.setDate(d.getDate() - (d.getDay() + 6) % 7 + offset * 7);
-  else d.setDate(d.getDate() + offset);
-  return d;
+function el(tag, props, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
 }
+const btn = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
+const seg = (items, cur, pick) => el('div', { className: 'seg' }, ...items.map(([v, t]) => {
+  const b = btn(t, () => pick(v));
+  b.setAttribute('aria-selected', v === cur);
+  return b;
+}));
 const keyOf = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
-const fmt = d => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+const fmt = (d, o = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('ru-RU', o);
+const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+const cls = n => n > 0 ? 'p' : n < 0 ? 'm' : '';
+const sum = list => list.reduce((a, e) => a + e.delta, 0);
+const onDay = d => db.log.filter(e => e.date === keyOf(d));
+function range(kind) {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (kind === 'month') { d.setDate(1); d.setMonth(d.getMonth() + offset); }
+  else if (kind === 'week') d.setDate(d.getDate() - (d.getDay() + 6) % 7 + offset * 7);
+  else d.setDate(d.getDate() + offset);
+  const len = kind === 'month' ? new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() : kind === 'week' ? 7 : 1;
+  return Array.from({ length: len }, (_, i) => { const x = new Date(d); x.setDate(d.getDate() + i); return x; });
+}
+function nav(kind) {
+  const days = range(kind);
+  const title = kind === 'month' ? fmt(days[0], { month: 'long', year: 'numeric' })
+    : kind === 'week' ? fmt(days[0]) + ' – ' + fmt(days[6])
+    : offset === 0 ? 'Сегодня, ' + fmt(days[0]) : fmt(days[0], { weekday: 'short', day: 'numeric', month: 'short' });
+  return el('div', { className: 'row nav' }, btn('‹', () => { offset--; render(); }),
+    el('h1', { textContent: title }), btn('›', () => { offset++; render(); }));
+}
+const empty = text => el('p', { className: 'muted', textContent: text });
+const go = set => v => { set(v); offset = 0; render(); };
 
-function render() {
-  const d = current(), key = keyOf(d);
-  const end = new Date(d); end.setDate(d.getDate() + 6);
-  $('title').textContent = mode === 'week' ? fmt(d) + ' – ' + fmt(end)
-    : offset === 0 ? 'Сегодня, ' + fmt(d)
-    : d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
-  document.querySelectorAll('[data-mode]').forEach(b =>
-    b.setAttribute('aria-selected', b.dataset.mode === mode));
+function tasksView() {
+  const key = keyOf(range(mode)[0]);
+  const text = el('input', { placeholder: 'Новая задача', required: true });
+  const from = el('input', { type: 'time', ariaLabel: 'Начало' });
+  const to = el('input', { type: 'time', ariaLabel: 'Конец' });
+  const form = el('form', {}, text);
+  if (mode === 'day') form.append(el('div', { className: 'row' }, 'с', from, 'до', to));
+  form.append(el('button', { className: 'main', textContent: 'Добавить задачу' }));
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (!text.value.trim()) return;
+    if (from.value && to.value && to.value <= from.value) return alert('Время окончания должно быть позже начала');
+    tasks.push({ text: text.value.trim(), mode, key, done: false, from: from.value, to: to.value });
+    save();
+  };
   const items = tasks.filter(t => t.mode === mode && t.key === key)
     .sort((a, b) => a.done - b.done || (a.from || '99').localeCompare(b.from || '99'));
-  $('list').replaceChildren(...items.map(t => {
-    const li = document.createElement('li');
-    li.className = t.done ? 'done' : '';
-    const label = document.createElement('label');
-    const box = document.createElement('input');
-    box.type = 'checkbox'; box.checked = t.done;
-    box.onchange = () => { t.done = box.checked; save(); render(); };
-    const span = document.createElement('span');
-    span.textContent = t.text;
-    if (t.from || t.to) {
-      const time = document.createElement('small');
-      time.className = 'time';
-      time.textContent = t.from && t.to ? t.from + ' – ' + t.to : t.from ? 'с ' + t.from : 'до ' + t.to;
-      span.prepend(time);
-    }
-    label.append(box, span);
-    const del = document.createElement('button');
-    del.textContent = '×';
-    del.setAttribute('aria-label', 'Удалить');
-    del.onclick = () => {
-      if (!confirm('Удалить «' + t.text + '»?')) return;
-      tasks = tasks.filter(x => x !== t); save(); render();
-    };
-    li.append(label, del);
-    return li;
-  }));
-  $('empty').hidden = items.length > 0;
-  $('times').hidden = mode !== 'day';
+  app.append(seg([['day', 'День'], ['week', 'Неделя']], mode, go(v => mode = v)), nav(mode), form,
+    ...items.map(t => {
+      const box = el('input', { type: 'checkbox', checked: t.done, onchange: () => { t.done = box.checked; save(); } });
+      const time = [t.from && 'с ' + t.from, t.to && 'до ' + t.to].filter(Boolean).join(' ');
+      return el('div', { className: 'card row' + (t.done ? ' done' : '') },
+        el('label', {}, box, el('span', { textContent: t.text }), el('small', { textContent: time })),
+        btn('×', () => { if (confirm('Удалить задачу?')) { tasks = tasks.filter(x => x !== t); save(); } }));
+    }));
+  if (!items.length) app.append(empty('Задач пока нет'));
 }
 
-$('form').onsubmit = e => {
-  e.preventDefault();
-  const text = $('text').value.trim();
-  if (!text) return;
-  const from = mode === 'day' ? $('from').value : '';
-  const to = mode === 'day' ? $('to').value : '';
-  if (from && to && to <= from) { alert('Время окончания должно быть позже начала'); return; }
-  tasks.push({ text, mode, key: keyOf(current()), done: false, from, to });
-  $('from').value = $('to').value = '';
-  $('text').value = '';
-  save(); render();
-};
-document.querySelectorAll('[data-mode]').forEach(b =>
-  b.onclick = () => { mode = b.dataset.mode; offset = 0; render(); });
-$('prev').onclick = () => { offset--; render(); };
-$('next').onclick = () => { offset++; render(); };
+function scale(total, caption) {
+  const beam = el('div', { className: 'beam' }, el('i'), el('i'));
+  beam.style.transform = 'rotate(' + Math.max(-14, Math.min(14, total)) + 'deg)';
+  return el('div', { className: 'scale' }, el('div', { className: 'big ' + cls(total), textContent: signed(total) }),
+    el('small', { textContent: caption }), beam, el('div', { className: 'pivot' }));
+}
+
+function todayView() {
+  const date = keyOf(range('day')[0]);
+  const log = onDay(range('day')[0]);
+  app.append(nav('day'), scale(sum(log), 'баланс за день'));
+  if (!db.habits.length) return app.append(empty('Добавьте первую привычку во вкладке «Мои привычки»'));
+  db.habits.forEach(h => {
+    const mine = log.filter(e => e.habitId === h.id);
+    const row = el('div', { className: 'card row' }, el('span', {}, h.name,
+      el('small', { className: cls(h.delta), textContent: signed(h.delta) + (mine.length ? ', отмечено: ' + mine.length : '') })));
+    if (mine.length) row.append(btn('↶', () => { db.log.splice(db.log.lastIndexOf(mine.at(-1)), 1); save(); }));
+    row.append(btn(signed(h.delta), () => { db.log.push({ date, habitId: h.id, name: h.name, delta: h.delta }); save(); }, 'main'));
+    app.append(row);
+  });
+}
+
+function chart(days) {
+  const vals = days.map(d => sum(onDay(d)));
+  const max = Math.max(1, ...vals.map(Math.abs)), w = 320 / days.length;
+  const bars = vals.map((v, i) => {
+    const h = Math.abs(v) / max * 60;
+    const label = days.length === 7 ? fmt(days[i], { weekday: 'short' }) : i % 5 === 0 ? i + 1 : '';
+    return `<rect x="${i * w + w * .15}" y="${v > 0 ? 76 - h : 76}" width="${w * .7}" height="${h}" rx="2" style="fill:var(--${v > 0 ? 'plus' : 'minus'})"/>
+      <text x="${i * w + w / 2}" y="152" text-anchor="middle">${label}</text>`;
+  }).join('');
+  return el('div', { className: 'card', innerHTML: `<svg viewBox="0 0 320 156" role="img" aria-label="График баланса по дням">
+    <text x="0" y="10">+${max}</text><text x="0" y="139">−${max}</text>
+    <line x1="0" x2="320" y1="76" y2="76" style="stroke:var(--line)"/>${bars}</svg>` });
+}
+
+function balanceView() {
+  const days = range(period);
+  const keys = new Set(days.map(keyOf));
+  const log = db.log.filter(e => keys.has(e.date));
+  app.append(seg([['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']], period, go(v => period = v)),
+    nav(period), scale(sum(log), 'баланс за период'));
+  if (period !== 'day') app.append(chart(days));
+  app.append(el('div', { className: 'card row' },
+    el('span', { className: 'p', textContent: 'Набрано +' + sum(log.filter(e => e.delta > 0)) }),
+    el('span', { className: 'm', textContent: 'Потеряно ' + signed(sum(log.filter(e => e.delta < 0))) })));
+  const totals = {};
+  log.forEach(e => totals[e.name] = (totals[e.name] || 0) + e.delta);
+  Object.entries(totals).sort((a, b) => b[1] - a[1]).forEach(([name, v]) =>
+    app.append(el('div', { className: 'card row' }, el('span', { textContent: name }), el('b', { className: cls(v), textContent: signed(v) }))));
+}
+
+function listView() {
+  const name = el('input', { placeholder: 'Название привычки', required: true });
+  const sign = el('select', {}, new Option('Положительная', 1), new Option('Отрицательная', -1));
+  const points = el('input', { type: 'number', min: 1, step: 1, required: true, placeholder: 'Баллы', inputMode: 'numeric' });
+  const form = el('form', {}, name, el('div', { className: 'row' }, sign, points),
+    el('button', { className: 'main', textContent: 'Создать привычку' }));
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (!name.value.trim()) return;
+    db.habits.push({ id: Date.now(), name: name.value.trim(), delta: sign.value * points.value });
+    save();
+  };
+  app.append(form, ...db.habits.map(h => el('div', { className: 'card row' },
+    el('span', {}, h.name, el('small', { className: cls(h.delta), textContent: (h.delta > 0 ? 'Положительная ' : 'Отрицательная ') + signed(h.delta) })),
+    btn('×', () => { if (confirm('Удалить привычку? Прошлые баллы останутся.')) { db.habits = db.habits.filter(x => x !== h); save(); } }))));
+}
+
+function render() {
+  app.replaceChildren();
+  if (section === 'tasks') tasksView();
+  else {
+    app.append(seg([['today', 'Отметки'], ['balance', 'Баланс'], ['list', 'Мои привычки']], tab, go(v => tab = v)));
+    ({ today: todayView, balance: balanceView, list: listView })[tab]();
+  }
+  const today = sum(onDay(new Date()));
+  document.getElementById('bar').replaceChildren(...seg([['tasks', 'Задачи'], ['habits', 'Привычки ' + signed(today)]], section,
+    go(v => section = v)).children);
+}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 render();
