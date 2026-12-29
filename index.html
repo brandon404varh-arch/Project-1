@@ -38,6 +38,14 @@ form{display:grid;gap:8px;margin-bottom:14px}
 .beam i:first-child{background:var(--minus)}
 .pivot{margin:auto;width:0;border:12px solid transparent;border-bottom-color:var(--mute);border-top:0}
 .p{color:var(--plus)}.m{color:var(--minus)}
+progress{width:100%;height:6px;accent-color:var(--accent)}
+.lock{opacity:.6}
+.toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 12px);max-width:528px;margin:auto;background:var(--accent);color:var(--on);border-radius:14px;padding:14px;text-align:center;font-weight:600}
+.seg button{min-width:0;padding:0 2px;font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:10px}
+.cal span{position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:8px;font-size:13px;isolation:isolate}
+.cal span::before{content:"";position:absolute;inset:0;border-radius:8px;background:var(--c,var(--line));opacity:var(--a,.5);z-index:-1}
+button:disabled{opacity:.4}
 .muted{color:var(--mute);text-align:center}
 svg{width:100%;height:auto;fill:var(--mute);font-size:10px}
 .bar{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 16px env(safe-area-inset-bottom)}
@@ -126,6 +134,54 @@ function tasksView() {
   if (!items.length) app.append(empty('Задач пока нет'));
 }
 
+function stats() {
+  const goal = db.goal || 10;
+  const days = {}, habitDays = {};
+  let earned = 0;
+  db.log.forEach(e => {
+    const d = days[e.date] || (days[e.date] = { sum: 0, plus: 0, minus: 0, low: 0 });
+    d.sum += e.delta;
+    d.low = Math.min(d.low, d.sum);
+    if (e.delta > 0) { d.plus++; earned += e.delta; (habitDays[e.habitId] || (habitDays[e.habitId] = new Set())).add(e.date); }
+    else d.minus++;
+  });
+  const num = key => { const [y, m, d] = key.split('-'); return Date.UTC(y, m - 1, d) / 864e5; };
+  const good = Object.keys(days).filter(k => days[k].sum > 0).map(num).sort((a, b) => a - b);
+  let best = 0, run = 0;
+  good.forEach((n, i) => { run = i && n - good[i - 1] === 1 ? run + 1 : 1; best = Math.max(best, run); });
+  const set = new Set(good);
+  let day = num(keyOf(new Date())), streak = 0;
+  if (!set.has(day)) day--;
+  while (set.has(day--)) streak++;
+  const all = Object.values(days);
+  const list = [
+    ['🌱', 'Первый шаг', 'Отметить полезную привычку', earned ? 1 : 0, 1],
+    ['🎯', 'В яблочко', 'Набрать цель за день', Math.max(0, ...all.map(d => d.sum)), goal],
+    ['✨', 'Чистый день', '3 плюса за день и ни одного минуса', Math.max(0, ...all.map(d => d.minus ? 0 : d.plus)), 3],
+    ['🪃', 'Камбэк', 'Уйти в минус и закончить день в плюсе', all.some(d => d.low < 0 && d.sum > 0) ? 1 : 0, 1],
+    ['🔥', 'Разогрев', '3 дня подряд в плюсе', best, 3],
+    ['🏅', 'Неделя силы', '7 дней подряд в плюсе', best, 7],
+    ['👑', 'Месяц силы', '30 дней подряд в плюсе', best, 30],
+    ['🧱', 'Постоянство', 'Одна привычка в 7 разных дней', Math.max(0, ...Object.values(habitDays).map(x => x.size)), 7],
+    ['💯', 'Сотня', 'Заработать 100 баллов', earned, 100],
+    ['🚀', 'Тысяча', 'Заработать 1000 баллов', earned, 1000]
+  ];
+  return { goal, streak, list };
+}
+const unlocked = () => stats().list.filter(a => a[3] >= a[4]).map(a => a[1]);
+
+function awardsView() {
+  const { goal, streak, list } = stats();
+  const input = el('input', { type: 'number', min: 1, value: goal, inputMode: 'numeric' });
+  input.onchange = () => { db.goal = Math.max(1, Math.round(input.value) || 10); save(); };
+  app.append(el('div', { className: 'card row' }, el('span', {}, 'Цель на день, баллы'), el('label', {}, input)),
+    el('p', { className: 'muted', textContent: 'Серия дней в плюсе: ' + streak }),
+    ...list.map(([icon, name, text, have, need]) => el('div', { className: 'card row' + (have >= need ? '' : ' lock') },
+      el('b', { textContent: have >= need ? icon : '🔒' }),
+      el('span', {}, name, el('small', { textContent: text + ' (' + Math.min(have, need) + ' из ' + need + ')' }),
+        el('progress', { max: need, value: Math.min(have, need) })))));
+}
+
 function scale(total, caption) {
   const beam = el('div', { className: 'beam' }, el('i'), el('i'));
   beam.style.transform = 'rotate(' + Math.max(-14, Math.min(14, total)) + 'deg)';
@@ -136,14 +192,27 @@ function scale(total, caption) {
 function todayView() {
   const date = keyOf(range('day')[0]);
   const log = onDay(range('day')[0]);
-  app.append(nav('day'), scale(sum(log), 'баланс за день'));
-  if (!db.habits.length) return app.append(empty('Добавьте первую привычку во вкладке «Мои привычки»'));
+  const { goal, streak } = stats();
+  const total = sum(log);
+  app.append(nav('day'), scale(total, 'баланс за день'),
+    el('progress', { max: goal, value: Math.max(0, Math.min(total, goal)) }),
+    el('p', { className: 'muted', textContent: (total >= goal ? 'Цель достигнута' : 'До цели: ' + (goal - total)) + '. Серия: ' + streak }));
+  if (!db.habits.length) return app.append(empty('Добавьте первую привычку во вкладке «Привычки»'));
   db.habits.forEach(h => {
     const mine = log.filter(e => e.habitId === h.id);
     const row = el('div', { className: 'card row' }, el('span', {}, h.name,
       el('small', { className: cls(h.delta), textContent: signed(h.delta) + (mine.length ? ', отмечено: ' + mine.length : '') })));
     if (mine.length) row.append(btn('↶', () => { db.log.splice(db.log.lastIndexOf(mine.at(-1)), 1); save(); }));
-    row.append(btn(signed(h.delta), () => { db.log.push({ date, habitId: h.id, name: h.name, delta: h.delta }); save(); }, 'main'));
+    row.append(btn(signed(h.delta), () => {
+      const before = unlocked();
+      db.log.push({ date, habitId: h.id, name: h.name, delta: h.delta }); save();
+      const fresh = unlocked().filter(n => !before.includes(n));
+      if (fresh.length) {
+        const toast = el('div', { className: 'toast', role: 'status', textContent: 'Новая ачивка: ' + fresh.join(', ') });
+        document.body.append(toast);
+        setTimeout(() => toast.remove(), 3000);
+      }
+    }, 'main'));
     app.append(row);
   });
 }
@@ -162,6 +231,69 @@ function chart(days) {
     <line x1="0" x2="320" y1="76" y2="76" style="stroke:var(--line)"/>${bars}</svg>` });
 }
 
+function heatmap(days) {
+  const vals = days.map(d => sum(onDay(d)));
+  const max = Math.max(1, ...vals.map(Math.abs));
+  const grid = el('div', { className: 'card cal' },
+    ...['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(t => el('small', { textContent: t, className: 'muted' })));
+  for (let i = 0; i < (days[0].getDay() + 6) % 7; i++) grid.append(el('i'));
+  days.forEach((d, i) => {
+    const v = vals[i], cell = el('span', { textContent: i + 1, title: signed(v) });
+    if (v) {
+      cell.style.setProperty('--c', v > 0 ? 'var(--plus)' : 'var(--minus)');
+      cell.style.setProperty('--a', .3 + .5 * Math.abs(v) / max);
+    }
+    grid.append(cell);
+  });
+  return grid;
+}
+
+const wallet = () => sum(db.log) - (db.buys || []).reduce((a, b) => a + b.cost, 0);
+function shopView() {
+  const have = wallet();
+  const name = el('input', { placeholder: 'Награда, например кино', required: true });
+  const cost = el('input', { type: 'number', min: 1, step: 1, required: true, placeholder: 'Цена в баллах', inputMode: 'numeric' });
+  const form = el('form', {}, name, cost, el('button', { className: 'main', textContent: 'Добавить награду' }));
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (!name.value.trim()) return;
+    (db.rewards || (db.rewards = [])).push({ name: name.value.trim(), cost: Number(cost.value) });
+    save();
+  };
+  app.append(el('div', { className: 'scale' }, el('div', { className: 'big ' + cls(have), textContent: signed(have) }),
+    el('small', { textContent: 'баллов в кошельке' })));
+  (db.rewards || []).forEach(r => {
+    const buy = btn(String(r.cost), () => {
+      if (!confirm('Потратить ' + r.cost + ' на «' + r.name + '»?')) return;
+      (db.buys || (db.buys = [])).push({ name: r.name, cost: r.cost, date: keyOf(new Date()) });
+      save();
+    }, 'main');
+    buy.disabled = have < r.cost;
+    app.append(el('div', { className: 'card row' }, el('span', { textContent: r.name }), buy,
+      btn('×', () => { if (confirm('Удалить награду?')) { db.rewards = db.rewards.filter(x => x !== r); save(); } })));
+  });
+  app.append(form);
+  const last = (db.buys || []).at(-1);
+  if (last) app.append(el('div', { className: 'card row' }, el('span', { textContent: 'Последняя покупка: ' + last.name }),
+    btn('Отменить', () => { db.buys.pop(); save(); })));
+}
+
+async function exportData() {
+  const name = 'organizer-backup-' + keyOf(new Date()) + '.txt';
+  const file = new File([JSON.stringify({ tasks, db })], name, { type: 'text/plain' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') alert('Не удалось сохранить копию'); }
+  } else el('a', { href: URL.createObjectURL(file), download: name }).click();
+}
+async function importData(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (![data.tasks, data.db.habits, data.db.log].every(Array.isArray)) throw new Error();
+    if (!confirm('Заменить все текущие данные данными из копии?')) return;
+    tasks = data.tasks; db = data.db; save();
+  } catch (e) { alert('Это не файл резервной копии органайзера'); }
+}
+
 function balanceView() {
   const days = range(period);
   const keys = new Set(days.map(keyOf));
@@ -169,6 +301,7 @@ function balanceView() {
   app.append(seg([['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']], period, go(v => period = v)),
     nav(period), scale(sum(log), 'баланс за период'));
   if (period !== 'day') app.append(chart(days));
+  if (period === 'month') app.append(heatmap(days));
   app.append(el('div', { className: 'card row' },
     el('span', { className: 'p', textContent: 'Набрано +' + sum(log.filter(e => e.delta > 0)) }),
     el('span', { className: 'm', textContent: 'Потеряно ' + signed(sum(log.filter(e => e.delta < 0))) })));
@@ -195,12 +328,20 @@ function listView() {
     btn('×', () => { if (confirm('Удалить привычку? Прошлые баллы останутся.')) { db.habits = db.habits.filter(x => x !== h); save(); } }))));
 }
 
+function backup() {
+  const input = el('input', { type: 'file', onchange: () => input.files[0] && importData(input.files[0]) });
+  app.append(el('h1', { textContent: 'Резервная копия' }),
+    el('div', { className: 'card' }, btn('Сохранить копию', exportData, 'main'),
+      el('label', {}, el('small', { textContent: 'Восстановить из файла' }), input)));
+}
+
 function render() {
   app.replaceChildren();
   if (section === 'tasks') tasksView();
   else {
-    app.append(seg([['today', 'Отметки'], ['balance', 'Баланс'], ['list', 'Мои привычки']], tab, go(v => tab = v)));
-    ({ today: todayView, balance: balanceView, list: listView })[tab]();
+    app.append(seg([['today', 'Отметки'], ['balance', 'Баланс'], ['list', 'Привычки'], ['awards', 'Ачивки'], ['shop', 'Магазин']], tab, go(v => tab = v)));
+    ({ today: todayView, balance: balanceView, list: listView, awards: awardsView, shop: shopView })[tab]();
+    if (tab === 'list') backup();
   }
   const today = sum(onDay(new Date()));
   document.getElementById('bar').replaceChildren(...seg([['tasks', 'Задачи'], ['habits', 'Привычки ' + signed(today)]], section,
